@@ -20,7 +20,7 @@ logger = logging.getLogger("tcm_client")
 def create_app(settings: ClientSettings | None = None, *, engine=None,
                transport=None) -> FastAPI:
     from .proxy import Upstream
-    from .tongue import LocalTongueEngine
+    from .tongue import LocalTongueEngine, model_versions
 
     resolved = settings or ClientSettings()
     selected = engine or LocalTongueEngine(resolved.resolved_tongue_dir)
@@ -55,6 +55,21 @@ def create_app(settings: ClientSettings | None = None, *, engine=None,
                          "reachable": await upstream.ping()},
             "tongue": {"available": ok, "reason": reason or None,
                        "message": message},
+        }
+
+    @app.get("/api/v1/capabilities", tags=["ops"])
+    async def capabilities() -> dict:
+        ok, reason, message = selected.available()
+        return {
+            "backend": "client",
+            "tongue": {
+                "available": ok,
+                "reason": reason or None,
+                "message": message,
+                "schema_version": "tongue_atoms.v1",
+                "archive": ok,
+                "models": model_versions() if ok else None,
+            },
         }
 
     ALLOWED_IMAGE_TYPES = {
