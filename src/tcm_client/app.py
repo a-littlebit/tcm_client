@@ -6,9 +6,11 @@ import logging
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Request, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from . import __version__
+from .archive import ImageRejected, store_image
 from .config import ClientSettings
 from .errors import ApiError, install_handlers
 
@@ -54,6 +56,48 @@ def create_app(settings: ClientSettings | None = None, *, engine=None,
             "tongue": {"available": ok, "reason": reason or None,
                        "message": message},
         }
+
+    ALLOWED_IMAGE_TYPES = {
+        "image/jpeg": "JPG",
+        "image/jpg": "JPG",
+        "image/png": "PNG",
+        "image/webp": "WebP",
+        "image/bmp": "BMP",
+    }
+
+    @app.post("/api/v1/tongue/analyze", tags=["tongue"])
+    async def analyze_tongue(file: UploadFile = File(...)) -> dict:
+        ok, reason, message = selected.available()
+        if not ok:
+            raise ApiError(503, "tongue_unavailable",
+                           message or "舌象模型不可用", {"reason": reason})
+
+        content_type = (file.content_type or "").lower()
+        if content_type not in ALLOWED_IMAGE_TYPES:
+            raise ApiError(415, "unsupported_media_type",
+                           "只支持 JPG / PNG / WebP / BMP；HEIC 请先转成 JPG")
+
+        raw = await file.read()
+        if len(raw) > resolved.max_upload_bytes:
+            raise ApiError(413, "image_too_large", "图片超过 15MB，请压缩或重拍")
+        if not raw:
+            raise ApiError(422, "image_unreadable", "空文件")
+
+        try:
+            stored = store_image(raw, resolved.tongue_images)
+        except ImageRejected as exc:
+            raise ApiError(422, exc.code, exc.message) from exc
+
+        try:
+            payload = await run_in_threadpool(selected.analyze, str(stored.path))
+        except Exception as exc:
+            logger.exception("舌象识别失败")
+            raise ApiError(500, "inference_failed",
+                           f"舌象识别失败：{type(exc).__name__}") from exc
+
+        result = dict(payload)
+        result["image"] = stored.as_payload()
+        return result
 
     @app.api_route(
         "/api/v1/{path:path}",

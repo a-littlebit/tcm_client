@@ -59,6 +59,16 @@ def ok_upstream(request: httpx.Request) -> httpx.Response:
     return json_stream({"ok": True, "path": request.url.path})
 
 
+def tiny_jpeg(size=(640, 480)) -> bytes:
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", size, (190, 110, 110)).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
 def make_client(tmp_path: Path, *, engine: FakeEngine | None = None,
                 handler=ok_upstream, **overrides):
     """返回 (TestClient, settings, engine)。用 with 进入以跑 lifespan。"""
