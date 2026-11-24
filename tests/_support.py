@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 
 import httpx
@@ -39,8 +40,23 @@ class FakeEngine:
         return copy.deepcopy(self.payload)
 
 
+def json_stream(payload: dict, status: int = 200) -> httpx.Response:
+    """构造"未消费"的 JSON 响应：aiter_raw 只吃懒加载流。
+
+    httpx 用 `json=` 直接建出来的 Response 已经把内容读完，
+    在 `send(stream=True)` 之后再 `aiter_raw()` 会抛 StreamConsumed。
+    """
+    body = json.dumps(payload, ensure_ascii=False).encode()
+
+    async def chunks():
+        yield body
+
+    return httpx.Response(status, content=chunks(),
+                          headers={"content-type": "application/json"})
+
+
 def ok_upstream(request: httpx.Request) -> httpx.Response:
-    return httpx.Response(200, json={"ok": True, "path": request.url.path})
+    return json_stream({"ok": True, "path": request.url.path})
 
 
 def make_client(tmp_path: Path, *, engine: FakeEngine | None = None,

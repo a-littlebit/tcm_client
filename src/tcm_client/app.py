@@ -6,11 +6,11 @@ import logging
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 from . import __version__
 from .config import ClientSettings
-from .errors import install_handlers
+from .errors import ApiError, install_handlers
 
 logger = logging.getLogger("tcm_client")
 
@@ -54,6 +54,34 @@ def create_app(settings: ClientSettings | None = None, *, engine=None,
             "tongue": {"available": ok, "reason": reason or None,
                        "message": message},
         }
+
+    @app.api_route(
+        "/api/v1/{path:path}",
+        methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+        include_in_schema=False,
+    )
+    async def proxy_api(path: str, request: Request):
+        body = await request.body()
+        if len(body) > resolved.max_body_bytes:
+            raise ApiError(413, "payload_too_large", "请求体过大")
+        return await upstream.forward(request, body)
+
+    index = resolved.web_index
+    if index is not None:
+        from fastapi.responses import FileResponse
+        from fastapi.staticfiles import StaticFiles
+
+        assets = resolved.web_dir / "assets"
+        if assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def spa(full_path: str):
+            root = resolved.web_dir.resolve()
+            candidate = (root / full_path).resolve()
+            if full_path and candidate.is_file() and root in candidate.parents:
+                return FileResponse(candidate)
+            return FileResponse(index)
 
     return app
 
