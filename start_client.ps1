@@ -14,7 +14,7 @@
     Local port, default 8765.
 
 .PARAMETER WebDir
-    Frontend dist directory. Auto-detects D:/workspace/src/tcm_frontend/dist.
+    Frontend dist directory. Auto-detects tcm/tcm_frontend/dist relative to this script.
 
 .PARAMETER Python
     py310 interpreter path.
@@ -60,7 +60,8 @@ if (-not (Test-Path $tongueModels)) {
 
 if (-not $NoWeb) {
     if (-not $WebDir) {
-        $candidate = 'D:/workspace/src/tcm_frontend/dist'
+        # 前端与客户端同级：tcm/tcm_backend/client → tcm/tcm_frontend
+        $candidate = [System.IO.Path]::GetFullPath((Join-Path $root '../../tcm_frontend/dist'))
         if (Test-Path (Join-Path $candidate 'index.html')) { $WebDir = $candidate }
     }
     if ($WebDir -and (Test-Path (Join-Path $WebDir 'index.html'))) {
