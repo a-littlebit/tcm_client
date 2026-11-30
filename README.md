@@ -23,7 +23,7 @@ tcm-client 127.0.0.1:8765 (py310)
 
 ## 依赖
 
-- Python 3.10（本机默认 `D:/workspace/env/miniconda3/envs/py310/python.exe`）
+- Python 3.10（本机默认 `python`）
 - `fastapi`、`uvicorn`、`httpx`、`python-multipart`、`pydantic-settings`、`Pillow`
 - `tcm_tongue`（`../tongue/src`，不安装成包，靠 `PYTHONPATH`）
 - 权重：`../tongue/models/{v17_tdx,v24_shape_only}/model.pt` + `dual_caps.json`，可用 `TCM_TONGUE_DIR` 指向别处
@@ -33,9 +33,9 @@ tcm-client 127.0.0.1:8765 (py310)
 ## 启动
 
 ```powershell
-cd D:/workspace/src/tcm_backend/client
+cd tcm_backend/client
 
-# 指向推理后端，托管 dist（自动探测 D:/workspace/src/tcm_frontend/dist）
+# 指向推理后端，托管 dist（自动探测 tcm_frontend/dist）
 .\start_client.ps1 -Remote http://172.197.200.153:8000
 
 # 只提供 /api
@@ -49,8 +49,8 @@ cd D:/workspace/src/tcm_backend/client
 
 ```bash
 PYTHONPATH="src;../tongue/src" \
-TCM_TONGUE_DIR="D:/workspace/src/tcm_backend/tongue/models" \
-TCM_CLIENT_WEB_DIR="D:/workspace/src/tcm_frontend/dist" \
+TCM_TONGUE_DIR="tcm_backend/tongue/models" \
+TCM_CLIENT_WEB_DIR="tcm_frontend/dist" \
 TCM_CLIENT_REMOTE="http://127.0.0.1:8000" \
 python -m tcm_client --port 8765
 ```
@@ -105,7 +105,7 @@ payload 里的 `image` 块（`sha256`/宽高/`captured_at`）会随识别结果�
 ## 测试
 
 ```bash
-D:/workspace/env/miniconda3/envs/py310/python.exe -m pytest
+python -m pytest
 ```
 
 测试注入假引擎 + `httpx.MockTransport`，**不加载 torch、不起第二个进程**。真机链路：

@@ -30,7 +30,7 @@ param(
     [string]$Remote = 'http://127.0.0.1:8000',
     [int]$Port = 8765,
     [string]$WebDir = '',
-    [string]$Python = 'D:/workspace/env/miniconda3/envs/py310/python.exe',
+    [string]$Python = 'python',
     [switch]$NoWeb,
     [switch]$Reload
 )
